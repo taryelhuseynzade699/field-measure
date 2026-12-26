@@ -1,0 +1,172 @@
+<resources>
+    <string name="app_name">Sahə Ölçən</string>
+
+    <!-- Navigation -->
+    <string name="nav_map">Xəritə</string>
+    <string name="nav_plan">Plan</string>
+    <string name="nav_gps">GPS</string>
+    <string name="nav_shapes">Fiqurlar</string>
+    <string name="nav_history">Tarixçə</string>
+
+    <!-- Common Actions -->
+    <string name="action_save">Saxla</string>
+    <string name="action_share">Paylaş</string>
+    <string name="action_undo">Geri al</string>
+    <string name="action_clear">Təmizlə</string>
+    <string name="action_delete">Sil</string>
+    <string name="action_cancel">Ləğv et</string>
+    <string name="action_edit">Redaktə et</string>
+    <string name="action_confirm">Təsdiqlə</string>
+    <string name="action_open_on_plan">Planda aç</string>
+    <string name="action_open_on_map">Xəritədə aç</string>
+    <string name="action_close">Bağla</string>
+    <string name="action_settings">Ayarlar</string>
+
+    <!-- Map Screen -->
+    <string name="map_title">Xəritədə Ölçmə</string>
+    <string name="map_subtitle">Xəritəyə toxunub nöqtələr qoyun, sürüşdürərək tənzimləyin</string>
+    <string name="map_layer_street">Xəritə</string>
+    <string name="map_layer_satellite">Peyk</string>
+    <string name="map_layer_topo">Topo</string>
+    <string name="map_layer_switch_desc">Xəritə və peyk görüntüsü arasında keçid</string>
+    <string name="map_my_location">Mənim yerim</string>
+    <string name="map_fit_bounds">Sahəni göstər</string>
+    <string name="map_search_location">Məkan seç</string>
+    <string name="map_empty_hint">Sahə ölçmək üçün xəritəyə ən azı 3 nöqtə qoyun</string>
+    <string name="map_line_hint">Məsafə ölçmək üçün ən azı 2 nöqtə qoyun</string>
+    <string name="map_jump_title">Şəhər və ya koordinat</string>
+    <string name="map_coords_hint">Məs: 40.4093, 49.8671</string>
+    <string name="map_coords_go">Get</string>
+    <string name="map_coords_invalid">Koordinat formatı yanlışdır (lat, lon)</string>
+    <string name="map_cities_label">Tez keçid</string>
+    <string name="map_toggle_view_map">Xəritə</string>
+    <string name="map_toggle_view_grid">Sxem</string>
+
+    <!-- Plan Screen -->
+    <string name="plan_title">Plan Ölçmə</string>
+    <string name="plan_subtitle">Toxunaraq nöqtələr qoyun, sürüşdürərək tənzimləyin</string>
+    <string name="plan_mode_area">Sahə</string>
+    <string name="plan_mode_distance">Məsafə</string>
+    <string name="plan_snap_grid">Şəbəkə</string>
+    <string name="plan_grid_step">Xana ölçüsü</string>
+    <string name="plan_perimeter">Perimetr</string>
+    <string name="plan_total_length">Ümumi uzunluq</string>
+    <string name="plan_points_count">%1$d nöqtə</string>
+    <string name="plan_empty_hint">Sahə hesablamaq üçün şəbəkəyə ən azı 3 nöqtə qoyun</string>
+    <string name="plan_line_hint">Məsafə ölçmək üçün ən azı 2 nöqtə qoyun</string>
+    <string name="plan_zoom_in">Yaxınlaşdır</string>
+    <string name="plan_zoom_out">Uzaqlaşdır</string>
+    <string name="plan_recenter">Mərkəzlə</string>
+    <string name="plan_show_lengths">Uzunluqlar</string>
+    <string name="plan_angles_toggle">Bucaqlar</string>
+
+    <!-- GPS Screen -->
+    <string name="gps_title">GPS Ölçmə</string>
+    <string name="gps_subtitle">Real koordinatlarla torpaq sahəsini ölçün</string>
+    <string name="gps_permission_title">Məkan icazəsi tələb olunur</string>
+    <string name="gps_permission_desc">Sahəni real GPS koordinatları ilə ölçmək üçün ön plan məkan icazəsi verin. Məlumatlar yalnız cihazınızda saxlanılır.</string>
+    <string name="gps_request_permission">İcazə ver</string>
+    <string name="gps_open_settings">Cihaz ayarlarını aç</string>
+    <string name="gps_mode_pin">Nöqtə qoy</string>
+    <string name="gps_mode_track">Avto-izlə</string>
+    <string name="gps_add_point">Nöqtə əlavə et</string>
+    <string name="gps_start_tracking">İzləməni başlat</string>
+    <string name="gps_pause_tracking">Dayandır</string>
+    <string name="gps_waiting_signal">GPS siqnalı gözlənilir…</string>
+    <string name="gps_provider_disabled">GPS / Məkan xidməti söndürülüb</string>
+    <string name="gps_accuracy_format">Dəqiqlik: ±%1$.1f m</string>
+    <string name="gps_no_fix">Dəqiq yer tapılmadı. Açıq havada yenidən cəhd edin.</string>
+    <string name="gps_min_step">Hər %1$d m-dən bir</string>
+    <string name="gps_points_hint">Nöqtə qoymaq üçün küncə yaxınlaşıb düyməni sıxın</string>
+    <string name="gps_coordinates_label">Cari koordinat</string>
+    <string name="location_dialog_title">Məkan icazəsi tələb olunur</string>
+    <string name="location_dialog_desc">Xəritədə cari yerinizi göstərmək və GPS ilə dəqiq sahə ölçmək üçün məkan icazəsi verin. Məlumatlar yalnız cihazınızda saxlanılır.</string>
+    <string name="location_dialog_disabled_desc">Məkan icazəsi deaktiv edilib. Xəritədə cari yerinizi tapmaq və GPS ölçməsini işlətmək üçün cihaz ayarlarından icazəni aktivləşdirin.</string>
+    <string name="location_dialog_later">Sonra</string>
+    <string name="map_permission_banner_text">Məkan icazəsi bağlıdır</string>
+    <string name="map_permission_banner_action">Aktiv et</string>
+
+    <!-- Shapes & Converter Screen -->
+    <string name="shapes_title">Fiqurlar və Çevirici</string>
+    <string name="shapes_tab_calculator">Fiqurlar</string>
+    <string name="shapes_tab_converter">Çevirici</string>
+    <string name="shapes_formula_label">Düstur</string>
+    <string name="shapes_perimeter_label">Perimetr / Çevrə</string>
+    <string name="shapes_input_unit">Giriş vahidi</string>
+    <string name="shapes_invalid_triangle">Bu tərəflərlə üçbucaq qurmaq olmaz (a + b &gt; c)</string>
+    <string name="shapes_invalid_lshape">Kəsik ölçüləri ümumi ölçülərdən kiçik olmalıdır</string>
+    <string name="shapes_enter_positive">Müsbət ədəd daxil edin</string>
+    <string name="converter_value_label">Dəyər</string>
+    <string name="converter_from_unit">Əsas vahid</string>
+    <string name="converter_results_title">Bütün vahidlərdə qarşılığı</string>
+
+    <!-- History Screen -->
+    <string name="history_title">Ölçmə Tarixçəsi</string>
+    <string name="history_search_hint">Ada və ya qeydə görə axtar…</string>
+    <string name="history_filter_all">Hamısı</string>
+    <string name="history_empty_title">Hələ saxlanılmış ölçmə yoxdur</string>
+    <string name="history_empty_desc">Plan, GPS və ya Fiqurlar bölməsində ölçmə aparıb saxlayın.</string>
+    <string name="history_total_count">Ümumi: %1$d ölçmə</string>
+    <string name="history_total_area">Cəmi sahə</string>
+    <string name="history_deleted_message">Ölçmə silindi</string>
+    <string name="history_details_title">Ölçmə təfərrüatları</string>
+    <string name="history_all_units">Bütün vahidlər</string>
+    <string name="history_sides_label">Tərəf uzunluqları</string>
+    <string name="history_coordinates_label">GPS koordinatları</string>
+    <string name="history_notes_label">Qeyd</string>
+
+    <!-- Save Dialog -->
+    <string name="dialog_save_title">Ölçməni saxla</string>
+    <string name="dialog_edit_title">Ölçməni redaktə et</string>
+    <string name="dialog_name_label">Ad</string>
+    <string name="dialog_name_placeholder">Məs: Bağ sahəsi, Otaq 1</string>
+    <string name="dialog_note_label">Qeyd (istəyə bağlı)</string>
+    <string name="dialog_note_placeholder">Əlavə məlumat…</string>
+    <string name="dialog_saved_toast">Ölçmə tarixçəyə əlavə edildi</string>
+    <string name="dialog_updated_toast">Ölçmə yeniləndi</string>
+    <string name="dialog_name_required">Zəhmət olmasa ad daxil edin</string>
+    <string name="dialog_delete_confirm_title">Ölçməni silmək istəyirsiniz?</string>
+    <string name="dialog_delete_confirm_desc">Bu əməliyyatı tarixçədən bərpa edə bilərsiniz.</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Parametrlər</string>
+    <string name="settings_section_appearance">Görünüş</string>
+    <string name="settings_theme_label">Tətbiq mövzusu</string>
+    <string name="settings_theme_system">Sistem</string>
+    <string name="settings_theme_light">İşıqlı</string>
+    <string name="settings_theme_dark">Qaranlıq</string>
+    <string name="settings_dynamic_color">Material You rəngləri</string>
+    <string name="settings_dynamic_color_desc">Divar kağızının rənglərinə uyğunlaşdır (Android 12+)</string>
+    <string name="settings_dynamic_color_unsupported">Yalnız Android 12 və yuxarı versiyalarda dəstəklənir</string>
+    <string name="settings_section_units">Ölçmə və vahidlər</string>
+    <string name="settings_default_unit">Əsas sahə vahidi</string>
+    <string name="settings_show_lengths">Tərəf uzunluqlarını göstər</string>
+    <string name="settings_show_lengths_desc">Xəritə və planda hər tərəfin uzunluğunu yaz</string>
+    <string name="settings_show_angles">Daxili bucaqları göstər</string>
+    <string name="settings_show_angles_desc">Planda künclərin dərəcəsini göstər</string>
+    <string name="settings_snap_grid">Şəbəkəyə yapışdır</string>
+    <string name="settings_snap_grid_desc">Nöqtələri avtomatik xana kəsişmələrinə oturt</string>
+    <string name="settings_grid_step">Standart xana ölçüsü</string>
+    <string name="settings_section_map_gps">Xəritə və GPS</string>
+    <string name="settings_default_map_layer">Əsas xəritə qatı</string>
+    <string name="settings_gps_auto_step">GPS avto-izləmə addımı</string>
+    <string name="settings_gps_map_view">GPS bölməsində xəritə görünüşü</string>
+    <string name="settings_gps_map_view_desc">Yürüş zamanı nöqtələri canlı xəritədə göstər</string>
+    <string name="settings_section_data">Məlumatlar və yaddaş</string>
+    <string name="settings_clear_cache">Xəritə keşini təmizlə</string>
+    <string name="settings_cache_size">Keş həcmi: %1$s</string>
+    <string name="settings_cache_cleared">Xəritə keşi təmizləndi</string>
+    <string name="settings_clear_history">Bütün tarixçəni sil</string>
+    <string name="settings_clear_history_count">Saxlanılmış %1$d ölçməni tamamilə sil</string>
+    <string name="settings_clear_history_confirm_title">Bütün tarixçə silinsin?</string>
+    <string name="settings_clear_history_confirm_desc">Saxlanılmış bütün %1$d ölçmə birdəfəlik silinəcək. Bu əməliyyatı geri qaytarmaq olmaz.</string>
+    <string name="settings_history_cleared">Bütün tarixçə silindi</string>
+    <string name="settings_reset_defaults">Standart ayarlara qaytar</string>
+    <string name="settings_reset_confirm_title">Ayarlar sıfırlansın?</string>
+    <string name="settings_reset_confirm_desc">Bütün parametrlər ilkin vəziyyətə qaytarılacaq. Saxlanılmış ölçmələriniz qorunacaq.</string>
+    <string name="settings_reset_done">Parametrlər ilkin vəziyyətə qaytarıldı</string>
+    <string name="settings_section_about">Tətbiq haqqında</string>
+    <string name="settings_version">Versiya %1$s</string>
+    <string name="settings_about_desc">Xəritə, plan, GPS və həndəsi fiqurlar üzrə dəqiq sahə və perimetr ölçmə aləti.</string>
+    <string name="settings_back">Geri</string>
+</resources>
