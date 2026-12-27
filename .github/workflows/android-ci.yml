@@ -64,7 +64,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6.5.0
         with:
-          cache-cleanup: true
+          cache-cleanup: always
 
       - name: Prepare Gradle wrapper
         shell: bash
