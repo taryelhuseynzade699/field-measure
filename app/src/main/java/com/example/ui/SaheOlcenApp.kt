@@ -240,8 +240,22 @@ fun SaheOlcenApp(
         }
     }
 
+    var isMapImmersive by rememberSaveable { mutableStateOf(false) }
+    var isGpsMapFullscreen by rememberSaveable { mutableStateOf(false) }
+
+    val isGpsFullscreenActive = !showSettings && activeTab == AppTab.GPS && isGpsMapFullscreen && gpsState.showMapView && gpsState.hasPermission
+    val isFullScreenMap = !showSettings && (activeTab == AppTab.MAP || isGpsFullscreenActive)
+    val hideNavigationChrome = showSettings || (activeTab == AppTab.MAP && isMapImmersive) || isGpsFullscreenActive
+
+    // Back from immersive/fullscreen map exits fullscreen first
+    BackHandler(enabled = !showSettings && activeTab == AppTab.MAP && isMapImmersive) {
+        isMapImmersive = false
+    }
+    BackHandler(enabled = isGpsFullscreenActive) {
+        isGpsMapFullscreen = false
+    }
     // Back from secondary tabs returns to Map tab (Settings handles its own BackHandler)
-    BackHandler(enabled = !showSettings && activeTab != AppTab.MAP) {
+    BackHandler(enabled = !showSettings && activeTab != AppTab.MAP && !isGpsFullscreenActive) {
         viewModel.selectTab(AppTab.MAP)
     }
 
@@ -249,11 +263,11 @@ fun SaheOlcenApp(
         val useRail = maxWidth >= 600.dp
 
         Scaffold(
-            contentWindowInsets = WindowInsets.safeDrawing,
+            contentWindowInsets = if (isFullScreenMap) WindowInsets(0) else WindowInsets.safeDrawing,
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
-                if (!useRail && !showSettings) {
+                if (!useRail && !hideNavigationChrome) {
                     NavigationBar(
                         windowInsets = WindowInsets.navigationBars,
                         containerColor = MaterialTheme.colorScheme.surface,
@@ -263,7 +277,11 @@ fun SaheOlcenApp(
                             val selected = activeTab == dest.tab
                             NavigationBarItem(
                                 selected = selected,
-                                onClick = { viewModel.selectTab(dest.tab) },
+                                onClick = {
+                                    isMapImmersive = false
+                                    isGpsMapFullscreen = false
+                                    viewModel.selectTab(dest.tab)
+                                },
                                 icon = {
                                     NavItemIcon(
                                         dest = dest,
@@ -293,7 +311,7 @@ fun SaheOlcenApp(
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
-                if (useRail && !showSettings) {
+                if (useRail && !hideNavigationChrome) {
                     NavigationRail(
                         containerColor = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxHeight(),
@@ -302,7 +320,11 @@ fun SaheOlcenApp(
                             val selected = activeTab == dest.tab
                             NavigationRailItem(
                                 selected = selected,
-                                onClick = { viewModel.selectTab(dest.tab) },
+                                onClick = {
+                                    isMapImmersive = false
+                                    isGpsMapFullscreen = false
+                                    viewModel.selectTab(dest.tab)
+                                },
                                 icon = {
                                     NavItemIcon(
                                         dest = dest,
@@ -352,9 +374,7 @@ fun SaheOlcenApp(
                     } else {
                         Crossfade(
                             targetState = activeTab,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .widthIn(max = 840.dp),
+                            modifier = Modifier.fillMaxSize(),
                             label = "tab_crossfade",
                         ) { tab ->
                             when (tab) {
@@ -362,6 +382,8 @@ fun SaheOlcenApp(
                                     state = mapState,
                                     userLocation = gpsState.lastFix,
                                     hasLocationPermission = gpsState.hasPermission,
+                                    isImmersive = isMapImmersive,
+                                    onToggleImmersive = { isMapImmersive = !isMapImmersive },
                                     onRequestLocationPermission = requestLocationPrompt,
                                     onRequestLocationGranted = viewModel::refreshGpsPermissionAndStart,
                                     onAddPoint = viewModel::addMapPoint,
@@ -375,70 +397,117 @@ fun SaheOlcenApp(
                                     onJumpToLocation = viewModel::moveMapCamera,
                                     onFitBounds = viewModel::fitMapToPolygon,
                                     onSave = viewModel::saveMapMeasurement,
-                                    onOpenSettings = viewModel::openSettings,
-                                )
-
-                                AppTab.PLAN -> PlanScreen(
-                                    state = planState,
-                                    onAddPoint = viewModel::addPlanPoint,
-                                    onMovePoint = viewModel::movePlanPoint,
-                                    onUndo = viewModel::undoPlanPoint,
-                                    onClear = viewModel::clearPlanPoints,
-                                    onModeChange = viewModel::setPlanMode,
-                                    onUnitChange = viewModel::setPlanUnit,
-                                    onGridStepChange = viewModel::setPlanGridStep,
-                                    onToggleSnap = viewModel::togglePlanSnap,
-                                    onToggleLengths = viewModel::togglePlanLengths,
-                                    onToggleAngles = viewModel::togglePlanAngles,
-                                    onSave = viewModel::savePlanMeasurement,
-                                    onOpenSettings = viewModel::openSettings,
-                                )
-
-                                AppTab.GPS -> GpsScreen(
-                                    state = gpsState,
-                                    isPermanentlyDenied = isPermanentlyDenied,
-                                    onPermissionResult = {
-                                        permissionCheckTick++
-                                        viewModel.refreshGpsPermissionAndStart()
+                                    onOpenSettings = {
+                                        isMapImmersive = false
+                                        viewModel.openSettings()
                                     },
-                                    onMarkPermissionAsked = viewModel::markLocationPermissionAsked,
-                                    onModeChange = viewModel::setGpsMode,
-                                    onUnitChange = viewModel::setGpsUnit,
-                                    onAutoStepChange = viewModel::setGpsAutoStep,
-                                    onShowMapViewChange = viewModel::setGpsShowMapView,
-                                    onMapLayerChange = viewModel::setGpsMapLayer,
-                                    onAddPoint = viewModel::addCurrentGpsPoint,
-                                    onToggleTracking = viewModel::toggleGpsTracking,
-                                    onUndo = viewModel::undoGpsPoint,
-                                    onClear = viewModel::clearGpsPoints,
-                                    onSave = viewModel::saveGpsMeasurement,
-                                    onOpenSettings = viewModel::openSettings,
                                 )
 
-                                AppTab.SHAPES -> ShapesScreen(
-                                    state = shapesState,
-                                    onShowConverterChange = viewModel::setShapesShowConverter,
-                                    onShapeSelected = viewModel::selectShape,
-                                    onFieldValueChange = viewModel::updateShapeField,
-                                    onInputUnitChange = viewModel::setShapeInputUnit,
-                                    onOutputUnitChange = viewModel::setShapeOutputUnit,
-                                    onConverterInputChange = viewModel::updateConverterInput,
-                                    onConverterUnitChange = viewModel::setConverterUnit,
-                                    onSaveShape = viewModel::saveShapeMeasurement,
-                                    onOpenSettings = viewModel::openSettings,
-                                )
+                                AppTab.PLAN -> Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.TopCenter,
+                                ) {
+                                    PlanScreen(
+                                        state = planState,
+                                        onAddPoint = viewModel::addPlanPoint,
+                                        onMovePoint = viewModel::movePlanPoint,
+                                        onUndo = viewModel::undoPlanPoint,
+                                        onClear = viewModel::clearPlanPoints,
+                                        onModeChange = viewModel::setPlanMode,
+                                        onUnitChange = viewModel::setPlanUnit,
+                                        onGridStepChange = viewModel::setPlanGridStep,
+                                        onToggleSnap = viewModel::togglePlanSnap,
+                                        onToggleLengths = viewModel::togglePlanLengths,
+                                        onToggleAngles = viewModel::togglePlanAngles,
+                                        onSave = viewModel::savePlanMeasurement,
+                                        onOpenSettings = viewModel::openSettings,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .widthIn(max = 840.dp),
+                                    )
+                                }
 
-                                AppTab.HISTORY -> HistoryScreen(
-                                    state = historyState,
-                                    onSearchChange = viewModel::setHistoryQuery,
-                                    onFilterChange = viewModel::setHistoryFilter,
-                                    onPreferredUnitChange = viewModel::setHistoryUnit,
-                                    onUpdateMeta = viewModel::updateMeasurementMeta,
-                                    onDelete = viewModel::deleteMeasurement,
-                                    onOpenOnPlan = viewModel::loadMeasurementIntoPlan,
-                                    onOpenOnMap = viewModel::loadMeasurementIntoMap,
-                                    onOpenSettings = viewModel::openSettings,
-                                )
+                                AppTab.GPS -> Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.TopCenter,
+                                ) {
+                                    GpsScreen(
+                                        state = gpsState,
+                                        isPermanentlyDenied = isPermanentlyDenied,
+                                        isMapFullscreen = isGpsFullscreenActive,
+                                        onToggleMapFullscreen = { isGpsMapFullscreen = !isGpsMapFullscreen },
+                                        onPermissionResult = {
+                                            permissionCheckTick++
+                                            viewModel.refreshGpsPermissionAndStart()
+                                        },
+                                        onMarkPermissionAsked = viewModel::markLocationPermissionAsked,
+                                        onModeChange = viewModel::setGpsMode,
+                                        onUnitChange = viewModel::setGpsUnit,
+                                        onAutoStepChange = viewModel::setGpsAutoStep,
+                                        onShowMapViewChange = { show ->
+                                            if (!show) isGpsMapFullscreen = false
+                                            viewModel.setGpsShowMapView(show)
+                                        },
+                                        onMapLayerChange = viewModel::setGpsMapLayer,
+                                        onAddPoint = viewModel::addCurrentGpsPoint,
+                                        onToggleTracking = viewModel::toggleGpsTracking,
+                                        onUndo = viewModel::undoGpsPoint,
+                                        onClear = viewModel::clearGpsPoints,
+                                        onSave = viewModel::saveGpsMeasurement,
+                                        onOpenSettings = {
+                                            isGpsMapFullscreen = false
+                                            viewModel.openSettings()
+                                        },
+                                        modifier = if (isGpsFullscreenActive) {
+                                            Modifier.fillMaxSize()
+                                        } else {
+                                            Modifier
+                                                .fillMaxSize()
+                                                .widthIn(max = 840.dp)
+                                        },
+                                    )
+                                }
+
+                                AppTab.SHAPES -> Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.TopCenter,
+                                ) {
+                                    ShapesScreen(
+                                        state = shapesState,
+                                        onShowConverterChange = viewModel::setShapesShowConverter,
+                                        onShapeSelected = viewModel::selectShape,
+                                        onFieldValueChange = viewModel::updateShapeField,
+                                        onInputUnitChange = viewModel::setShapeInputUnit,
+                                        onOutputUnitChange = viewModel::setShapeOutputUnit,
+                                        onConverterInputChange = viewModel::updateConverterInput,
+                                        onConverterUnitChange = viewModel::setConverterUnit,
+                                        onSaveShape = viewModel::saveShapeMeasurement,
+                                        onOpenSettings = viewModel::openSettings,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .widthIn(max = 840.dp),
+                                    )
+                                }
+
+                                AppTab.HISTORY -> Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.TopCenter,
+                                ) {
+                                    HistoryScreen(
+                                        state = historyState,
+                                        onSearchChange = viewModel::setHistoryQuery,
+                                        onFilterChange = viewModel::setHistoryFilter,
+                                        onPreferredUnitChange = viewModel::setHistoryUnit,
+                                        onUpdateMeta = viewModel::updateMeasurementMeta,
+                                        onDelete = viewModel::deleteMeasurement,
+                                        onOpenOnPlan = viewModel::loadMeasurementIntoPlan,
+                                        onOpenOnMap = viewModel::loadMeasurementIntoMap,
+                                        onOpenSettings = viewModel::openSettings,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .widthIn(max = 840.dp),
+                                    )
+                                }
                             }
                         }
                     }

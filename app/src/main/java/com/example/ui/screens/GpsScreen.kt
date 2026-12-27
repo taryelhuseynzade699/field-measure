@@ -15,12 +15,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,6 +37,8 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.PushPin
@@ -109,6 +117,8 @@ fun GpsScreen(
     onClear: () -> Unit,
     onSave: (name: String, note: String) -> Unit,
     onOpenSettings: () -> Unit,
+    isMapFullscreen: Boolean = false,
+    onToggleMapFullscreen: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -150,7 +160,259 @@ fun GpsScreen(
     val minorGrid = if (isDark) GridMinorDark else GridMinorLight
     val fillColor = if (isDark) PolygonFillDark else PolygonFillLight
 
-    Column(
+    if (isMapFullscreen && state.hasPermission && state.showMapView) {
+        val frostedSurface = surfaceColor.copy(alpha = 0.93f)
+        val frostedBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        val center = state.lastFix ?: state.recordedPoints.lastOrNull()
+            ?: com.example.domain.GeoPoint(40.4093, 49.8671)
+
+        Box(modifier = modifier.fillMaxSize()) {
+            OsmMapCanvas(
+                points = state.recordedPoints,
+                layer = state.mapLayer,
+                isClosedPolygon = true,
+                showLengths = true,
+                interactive = false,
+                userLocation = state.lastFix,
+                initialCenter = center,
+                initialZoom = if (state.lastFix != null) 17.5 else 13.5,
+                cameraTarget = state.lastFix,
+                cameraTargetZoom = 17.5,
+                cameraCommandId = if (state.recordedPoints.isEmpty() && state.lastFix != null) 1L else 0L,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("gps_map_view"),
+            )
+
+            // Top floating HUD
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(
+                            WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                        ),
+                    )
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = frostedSurface,
+                        border = frostedBorder,
+                        shadowElevation = 4.dp,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = AreaMath.formatArea(state.areaSqMeters, state.selectedUnit),
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = MonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                color = primaryColor,
+                            )
+                            Text(
+                                text = "${stringResource(R.string.plan_perimeter)}: ${AreaMath.formatLength(state.perimeterMeters)} • ${stringResource(R.string.plan_points_count, state.recordedPoints.size)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = frostedSurface,
+                            border = frostedBorder,
+                            shadowElevation = 4.dp,
+                        ) {
+                            Box(
+                                modifier = Modifier.size(40.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "Ş",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = tertiaryColor,
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = frostedSurface,
+                            border = frostedBorder,
+                            shadowElevation = 4.dp,
+                        ) {
+                            IconButton(
+                                onClick = onToggleMapFullscreen,
+                                modifier = Modifier.testTag("gps_map_fullscreen_toggle"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FullscreenExit,
+                                    contentDescription = stringResource(R.string.map_fullscreen_exit),
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StatusDotPill(
+                        text = statusText,
+                        dotColor = statusColor,
+                    )
+                    MapLayerToggleSwitch(
+                        selectedLayer = state.mapLayer,
+                        onLayerChange = onMapLayerChange,
+                    )
+                }
+            }
+
+            // Bottom floating GPS capture dock
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                state.lastFix?.let { fix ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = frostedSurface,
+                        border = frostedBorder,
+                        shadowElevation = 2.dp,
+                    ) {
+                        Text(
+                            text = "${AreaMath.formatCoordinate(fix.latitude)}, ${AreaMath.formatCoordinate(fix.longitude)}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = frostedSurface,
+                    border = frostedBorder,
+                    shadowElevation = 6.dp,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(
+                            onClick = onUndo,
+                            enabled = state.recordedPoints.isNotEmpty(),
+                            modifier = Modifier.testTag("gps_undo_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Undo,
+                                contentDescription = stringResource(R.string.action_undo),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        if (state.mode == GpsMode.PIN) {
+                            Button(
+                                onClick = onAddPoint,
+                                enabled = state.lastFix != null,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.tertiary,
+                                    contentColor = MaterialTheme.colorScheme.onTertiary,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("gps_add_point_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.AddLocationAlt,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (state.lastFix != null) {
+                                        stringResource(R.string.gps_add_point)
+                                    } else {
+                                        stringResource(R.string.gps_waiting_signal)
+                                    },
+                                )
+                            }
+                        } else {
+                            Button(
+                                onClick = onToggleTracking,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (state.isTracking) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.tertiary
+                                    },
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("gps_track_toggle_button"),
+                            ) {
+                                Icon(
+                                    imageVector = if (state.isTracking) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (state.isTracking) {
+                                        stringResource(R.string.gps_pause_tracking)
+                                    } else {
+                                        stringResource(R.string.gps_start_tracking)
+                                    },
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { showSaveDialog = true },
+                            enabled = state.recordedPoints.size >= 3,
+                            modifier = Modifier.testTag("gps_save_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.BookmarkAdd,
+                                contentDescription = stringResource(R.string.action_save),
+                                tint = if (state.recordedPoints.size >= 3) {
+                                    primaryColor
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                },
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    } else Column(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -530,24 +792,49 @@ fun GpsScreen(
                         }
                     }
 
-                    // North indicator top-right
-                    Surface(
+                    // North indicator + Fullscreen toggle top-right
+                    Column(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(12.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            .padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Box(
-                            modifier = Modifier.size(34.dp),
-                            contentAlignment = Alignment.Center,
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
-                            Text(
-                                text = "Ş",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = tertiaryColor,
-                            )
+                            Box(
+                                modifier = Modifier.size(34.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "Ş",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = tertiaryColor,
+                                )
+                            }
+                        }
+                        if (state.showMapView) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = surfaceColor.copy(alpha = 0.94f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                shadowElevation = 2.dp,
+                            ) {
+                                IconButton(
+                                    onClick = onToggleMapFullscreen,
+                                    modifier = Modifier.testTag("gps_map_fullscreen_toggle"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Fullscreen,
+                                        contentDescription = stringResource(R.string.map_fullscreen_enter),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
                         }
                     }
 

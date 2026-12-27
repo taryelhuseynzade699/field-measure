@@ -41,6 +41,9 @@
     <string name="map_cities_label">Tez keçid</string>
     <string name="map_toggle_view_map">Xəritə</string>
     <string name="map_toggle_view_grid">Sxem</string>
+    <string name="map_fullscreen_enter">Tam ekran</string>
+    <string name="map_fullscreen_exit">Tam ekrandan çıx</string>
+    <string name="map_units_toggle">Vahidləri göstər/gizlət</string>
 
     <!-- Plan Screen -->
     <string name="plan_title">Plan Ölçmə</string>
