@@ -16,5 +16,6 @@ data class MeasurementEntity(
     val planPointsJson: String,
     val gpsPointsJson: String,
     val sideLengthsJson: String,
+    val groupId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
 )

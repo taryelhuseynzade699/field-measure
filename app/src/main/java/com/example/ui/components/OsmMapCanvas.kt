@@ -88,7 +88,9 @@ fun OsmMapCanvas(
     fitBoundsCommandId: Long = 0L,
     zoomInCommandId: Long = 0L,
     zoomOutCommandId: Long = 0L,
+    selectedPointIndex: Int? = null,
     onMapTap: (DomainGeoPoint) -> Unit = {},
+    onMarkerClick: (Int) -> Unit = {},
     onMarkerDragEnd: (Int, DomainGeoPoint) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
@@ -97,6 +99,7 @@ fun OsmMapCanvas(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val currentOnTap by rememberUpdatedState(onMapTap)
+    val currentOnMarkerClick by rememberUpdatedState(onMarkerClick)
     val currentOnDragEnd by rememberUpdatedState(onMarkerDragEnd)
 
     val mapView = remember {
@@ -268,18 +271,24 @@ fun OsmMapCanvas(
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                     infoWindow = null
                     isDraggable = false
+                    setOnMarkerClickListener { _, _ -> false }
                 }
                 view.overlays.add(userMarker)
             }
 
             // Vertex pin markers
             osmPoints.forEachIndexed { idx, osmPt ->
+                val isSelected = idx == selectedPointIndex
                 val marker = Marker(view).apply {
                     position = osmPt
-                    icon = createVertexPinDrawable(context, idx + 1, density.density)
+                    icon = createVertexPinDrawable(context, idx + 1, density.density, isSelected)
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                     infoWindow = null
                     isDraggable = interactive
+                    setOnMarkerClickListener { _, _ ->
+                        currentOnMarkerClick(idx)
+                        true
+                    }
                     setOnMarkerDragListener(
                         object : Marker.OnMarkerDragListener {
                             override fun onMarkerDrag(marker: Marker) = Unit
@@ -383,33 +392,47 @@ private fun createVertexPinDrawable(
     context: Context,
     number: Int,
     densityPx: Float,
+    isSelected: Boolean = false,
 ): BitmapDrawable {
-    val sizePx = (26f * densityPx).toInt().coerceAtLeast(24)
+    val sizeDp = if (isSelected) 38f else 28f
+    val sizePx = (sizeDp * densityPx).toInt().coerceAtLeast(28)
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val center = sizePx / 2f
 
+    if (isSelected) {
+        val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.argb(95, 22, 91, 67)
+        }
+        canvas.drawCircle(center, center, center, haloPaint)
+    }
+
+    val coreRadius = if (isSelected) 13.5f * densityPx else center - 1.5f * densityPx
     val whitePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.WHITE
     }
     val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.6f * densityPx
+        strokeWidth = (if (isSelected) 2.2f else 1.6f) * densityPx
         color = android.graphics.Color.rgb(22, 91, 67)
     }
     val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.rgb(217, 107, 39)
+        color = if (isSelected) {
+            android.graphics.Color.rgb(22, 91, 67)
+        } else {
+            android.graphics.Color.rgb(217, 107, 39)
+        }
     }
     val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        textSize = 10.5f * densityPx
+        textSize = (if (isSelected) 12f else 10.5f) * densityPx
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         color = android.graphics.Color.WHITE
     }
 
-    canvas.drawCircle(center, center, center - 1.5f * densityPx, whitePaint)
-    canvas.drawCircle(center, center, center - 3.2f * densityPx, fillPaint)
-    canvas.drawCircle(center, center, center - 1.5f * densityPx, borderPaint)
+    canvas.drawCircle(center, center, coreRadius, whitePaint)
+    canvas.drawCircle(center, center, coreRadius - 1.9f * densityPx, fillPaint)
+    canvas.drawCircle(center, center, coreRadius, borderPaint)
     val textY = center - (textPaint.descent() + textPaint.ascent()) / 2f
     canvas.drawText(number.toString(), center, textY, textPaint)
 

@@ -75,6 +75,7 @@ import com.example.R
 import com.example.domain.AreaMath
 import com.example.domain.AreaUnit
 import com.example.domain.MapLayer
+import com.example.domain.MeasurementGroup
 import com.example.domain.Point2D
 import com.example.domain.SavedMeasurement
 import com.example.ui.theme.MonoFontFamily
@@ -387,12 +388,18 @@ fun SaveMeasurementDialog(
     initialName: String = "",
     initialNote: String = "",
     summaryText: String,
+    groups: List<MeasurementGroup> = emptyList(),
+    initialGroupId: Long? = null,
+    onCreateGroup: ((name: String, colorIndex: Int) -> Unit)? = null,
+    onConfirmWithGroup: ((name: String, note: String, groupId: Long?) -> Unit)? = null,
     onDismiss: () -> Unit,
-    onConfirm: (name: String, note: String) -> Unit,
+    onConfirm: (name: String, note: String) -> Unit = { _, _ -> },
 ) {
     var name by remember(initialName) { mutableStateOf(initialName) }
     var note by remember(initialNote) { mutableStateOf(initialNote) }
+    var selectedGroupId by remember(initialGroupId) { mutableStateOf(initialGroupId) }
     var showNameError by remember { mutableStateOf(false) }
+    var showCreateGroupDialog by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -447,6 +454,26 @@ fun SaveMeasurementDialog(
                         .fillMaxWidth()
                         .testTag("save_dialog_note_input"),
                 )
+
+                if (onConfirmWithGroup != null || onCreateGroup != null || groups.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = stringResource(R.string.groups_select_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        GroupPickerRow(
+                            groups = groups,
+                            selectedGroupId = selectedGroupId,
+                            onSelectGroup = { selectedGroupId = it },
+                            onRequestCreateGroup = if (onCreateGroup != null) {
+                                { showCreateGroupDialog = true }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
@@ -455,7 +482,11 @@ fun SaveMeasurementDialog(
                     if (name.isBlank()) {
                         showNameError = true
                     } else {
-                        onConfirm(name.trim(), note.trim())
+                        if (onConfirmWithGroup != null) {
+                            onConfirmWithGroup(name.trim(), note.trim(), selectedGroupId)
+                        } else {
+                            onConfirm(name.trim(), note.trim())
+                        }
                     }
                 },
                 colors = ButtonDefaults.buttonColors(
@@ -475,6 +506,16 @@ fun SaveMeasurementDialog(
             }
         },
     )
+
+    if (showCreateGroupDialog && onCreateGroup != null) {
+        CreateOrEditGroupDialog(
+            onDismiss = { showCreateGroupDialog = false },
+            onConfirm = { groupName, colorIndex ->
+                onCreateGroup(groupName, colorIndex)
+                showCreateGroupDialog = false
+            },
+        )
+    }
 }
 
 @Composable

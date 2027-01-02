@@ -23,4 +23,22 @@ interface MeasurementDao {
 
     @Query("DELETE FROM measurements")
     suspend fun deleteAll()
+
+    @Query("SELECT * FROM measurement_groups ORDER BY createdAt ASC")
+    fun observeAllGroups(): Flow<List<MeasurementGroupEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGroup(entity: MeasurementGroupEntity): Long
+
+    @Update
+    suspend fun updateGroup(entity: MeasurementGroupEntity)
+
+    @Query("DELETE FROM measurement_groups WHERE id = :id")
+    suspend fun deleteGroupById(id: Long)
+
+    @Query("UPDATE measurements SET groupId = NULL WHERE groupId = :groupId")
+    suspend fun clearGroupFromMeasurements(groupId: Long)
+
+    @Query("UPDATE measurements SET groupId = :groupId WHERE id = :measurementId")
+    suspend fun assignMeasurementToGroup(measurementId: Long, groupId: Long?)
 }

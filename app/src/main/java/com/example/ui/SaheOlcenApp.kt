@@ -388,6 +388,9 @@ fun SaheOlcenApp(
                                     onRequestLocationGranted = viewModel::refreshGpsPermissionAndStart,
                                     onAddPoint = viewModel::addMapPoint,
                                     onMovePoint = viewModel::moveMapPoint,
+                                    onDeletePoint = viewModel::deleteMapPoint,
+                                    onInsertMidpointAfter = viewModel::insertMapMidpointAfter,
+                                    onNotifyMessage = viewModel::notifyMessage,
                                     onUndo = viewModel::undoMapPoint,
                                     onClear = viewModel::clearMapPoints,
                                     onModeChange = viewModel::setMapMode,
@@ -397,6 +400,8 @@ fun SaheOlcenApp(
                                     onJumpToLocation = viewModel::moveMapCamera,
                                     onFitBounds = viewModel::fitMapToPolygon,
                                     onSave = viewModel::saveMapMeasurement,
+                                    availableGroups = historyState.groups,
+                                    onCreateGroup = viewModel::createGroup,
                                     onOpenSettings = {
                                         isMapImmersive = false
                                         viewModel.openSettings()
@@ -420,6 +425,8 @@ fun SaheOlcenApp(
                                         onToggleLengths = viewModel::togglePlanLengths,
                                         onToggleAngles = viewModel::togglePlanAngles,
                                         onSave = viewModel::savePlanMeasurement,
+                                        availableGroups = historyState.groups,
+                                        onCreateGroup = viewModel::createGroup,
                                         onOpenSettings = viewModel::openSettings,
                                         modifier = Modifier
                                             .fillMaxSize()
@@ -454,6 +461,11 @@ fun SaheOlcenApp(
                                         onUndo = viewModel::undoGpsPoint,
                                         onClear = viewModel::clearGpsPoints,
                                         onSave = viewModel::saveGpsMeasurement,
+                                        availableGroups = historyState.groups,
+                                        onCreateGroup = viewModel::createGroup,
+                                        onMovePoint = viewModel::moveGpsPoint,
+                                        onDeletePoint = viewModel::deleteGpsPoint,
+                                        onNotifyMessage = viewModel::notifyMessage,
                                         onOpenSettings = {
                                             isGpsMapFullscreen = false
                                             viewModel.openSettings()
@@ -482,6 +494,8 @@ fun SaheOlcenApp(
                                         onConverterInputChange = viewModel::updateConverterInput,
                                         onConverterUnitChange = viewModel::setConverterUnit,
                                         onSaveShape = viewModel::saveShapeMeasurement,
+                                        availableGroups = historyState.groups,
+                                        onCreateGroup = viewModel::createGroup,
                                         onOpenSettings = viewModel::openSettings,
                                         modifier = Modifier
                                             .fillMaxSize()
@@ -497,11 +511,16 @@ fun SaheOlcenApp(
                                         state = historyState,
                                         onSearchChange = viewModel::setHistoryQuery,
                                         onFilterChange = viewModel::setHistoryFilter,
+                                        onGroupFilterChange = viewModel::setHistoryGroupFilter,
                                         onPreferredUnitChange = viewModel::setHistoryUnit,
                                         onUpdateMeta = viewModel::updateMeasurementMeta,
                                         onDelete = viewModel::deleteMeasurement,
                                         onOpenOnPlan = viewModel::loadMeasurementIntoPlan,
                                         onOpenOnMap = viewModel::loadMeasurementIntoMap,
+                                        onCreateGroup = viewModel::createGroup,
+                                        onUpdateGroup = viewModel::updateGroup,
+                                        onDeleteGroup = viewModel::deleteGroup,
+                                        onAssignGroup = viewModel::assignMeasurementToGroup,
                                         onOpenSettings = viewModel::openSettings,
                                         modifier = Modifier
                                             .fillMaxSize()

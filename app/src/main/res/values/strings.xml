@@ -44,6 +44,22 @@
     <string name="map_fullscreen_enter">Tam ekran</string>
     <string name="map_fullscreen_exit">Tam ekrandan çıx</string>
     <string name="map_units_toggle">Vahidləri göstər/gizlət</string>
+    <string name="vertex_title">Nöqtə #%1$d</string>
+    <string name="vertex_action_edit">Koordinatı dəyiş</string>
+    <string name="vertex_action_insert_after">Ortaya nöqtə</string>
+    <string name="vertex_action_center">Mərkəzlə</string>
+    <string name="vertex_action_copy">Kopyala</string>
+    <string name="vertex_action_move_gps">GPS-ə köçür</string>
+    <string name="vertex_action_delete">Sil</string>
+    <string name="vertex_copied_toast">Koordinat kopyalandı: %1$s</string>
+    <string name="vertex_edit_title">Nöqtə #%1$d koordinatları</string>
+    <string name="vertex_latitude_label">Enlik (Latitude)</string>
+    <string name="vertex_longitude_label">Uzunluq (Longitude)</string>
+    <string name="vertex_coord_invalid">Düzgün koordinat daxil edin (lat: -85..85, lon: -180..180)</string>
+    <string name="vertex_prev_dist">Əvvəlki: %1$s</string>
+    <string name="vertex_next_dist">Növbəti: %1$s</string>
+    <string name="vertex_deleted_toast">Nöqtə #%1$d silindi</string>
+    <string name="vertex_inserted_toast">Yeni nöqtə əlavə edildi</string>
 
     <!-- Plan Screen -->
     <string name="plan_title">Plan Ölçmə</string>
@@ -117,6 +133,27 @@
     <string name="history_sides_label">Tərəf uzunluqları</string>
     <string name="history_coordinates_label">GPS koordinatları</string>
     <string name="history_notes_label">Qeyd</string>
+    <string name="history_group_label">Qrup</string>
+    <string name="groups_title">Qruplar</string>
+    <string name="groups_manage">Qrupları idarə et</string>
+    <string name="groups_new">Yeni qrup</string>
+    <string name="groups_edit">Qrupu redaktə et</string>
+    <string name="groups_ungrouped">Qrupsuz</string>
+    <string name="groups_none_option">Qrupsuz</string>
+    <string name="groups_name_label">Qrup adı</string>
+    <string name="groups_name_placeholder">Məs: Bağ sahələri, Müştəri A</string>
+    <string name="groups_name_required">Zəhmət olmasa qrup adı daxil edin</string>
+    <string name="groups_color_label">Rəng</string>
+    <string name="groups_created_toast">Qrup yaradıldı</string>
+    <string name="groups_updated_toast">Qrup yeniləndi</string>
+    <string name="groups_deleted_toast">Qrup silindi</string>
+    <string name="groups_moved_toast">Qrup dəyişdirildi</string>
+    <string name="groups_delete_title">Qrupu silmək istəyirsiniz?</string>
+    <string name="groups_delete_desc">Bu qrupdakı ölçmələr silinməyəcək, sadəcə \"Qrupsuz\" bölməsinə köçürüləcək.</string>
+    <string name="groups_empty_title">Hələ qrup yaradılmayıb</string>
+    <string name="groups_empty_desc">Ölçmələrinizi sahə, layihə və ya müştəriyə görə səliqəli saxlamaq üçün qrup yaradın.</string>
+    <string name="groups_item_count">%1$d ölçmə</string>
+    <string name="groups_select_label">Qrup (istəyə bağlı)</string>
 
     <!-- Save Dialog -->
     <string name="dialog_save_title">Ölçməni saxla</string>

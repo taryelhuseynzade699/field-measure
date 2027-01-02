@@ -1,10 +1,14 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -57,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -83,11 +88,13 @@ import com.example.domain.GpsMode
 import com.example.domain.MapLayer
 import com.example.location.GpsSignalState
 import com.example.ui.GpsUiState
+import com.example.ui.components.EditVertexCoordinatesDialog
 import com.example.ui.components.HeroReadoutCard
 import com.example.ui.components.MapLayerToggleSwitch
 import com.example.ui.components.OsmMapCanvas
 import com.example.ui.components.SaveMeasurementDialog
 import com.example.ui.components.StatusDotPill
+import com.example.ui.components.VertexOptionsCard
 import com.example.ui.components.buildShareReport
 import com.example.ui.components.openAppSettings
 import com.example.ui.components.shareMeasurementText
@@ -115,14 +122,36 @@ fun GpsScreen(
     onToggleTracking: () -> Unit,
     onUndo: () -> Unit,
     onClear: () -> Unit,
-    onSave: (name: String, note: String) -> Unit,
+    onSave: (name: String, note: String, groupId: Long?) -> Unit,
     onOpenSettings: () -> Unit,
+    availableGroups: List<com.example.domain.MeasurementGroup> = emptyList(),
+    onCreateGroup: (name: String, colorIndex: Int) -> Unit = { _, _ -> },
+    onMovePoint: (Int, com.example.domain.GeoPoint) -> Unit = { _, _ -> },
+    onDeletePoint: (Int) -> Unit = {},
+    onNotifyMessage: (String) -> Unit = {},
     isMapFullscreen: Boolean = false,
     onToggleMapFullscreen: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     var showSaveDialog by remember { mutableStateOf(false) }
+    var selectedPointIndex by remember { mutableStateOf<Int?>(null) }
+    var editingPointIndex by remember { mutableStateOf<Int?>(null) }
+    var focusTarget by remember { mutableStateOf<com.example.domain.GeoPoint?>(null) }
+    var focusCmdId by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(state.recordedPoints.size) {
+        val idx = selectedPointIndex
+        if (idx != null && idx !in state.recordedPoints.indices) selectedPointIndex = null
+        val editIdx = editingPointIndex
+        if (editIdx != null && editIdx !in state.recordedPoints.indices) editingPointIndex = null
+    }
+
+    BackHandler(enabled = selectedPointIndex != null && editingPointIndex == null) {
+        selectedPointIndex = null
+    }
+
+    val selectedPoint = selectedPointIndex?.let { state.recordedPoints.getOrNull(it) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -176,9 +205,13 @@ fun GpsScreen(
                 userLocation = state.lastFix,
                 initialCenter = center,
                 initialZoom = if (state.lastFix != null) 17.5 else 13.5,
-                cameraTarget = state.lastFix,
+                cameraTarget = focusTarget ?: state.lastFix,
                 cameraTargetZoom = 17.5,
-                cameraCommandId = if (state.recordedPoints.isEmpty() && state.lastFix != null) 1L else 0L,
+                cameraCommandId = if (focusCmdId > 0L) focusCmdId else if (state.recordedPoints.isEmpty() && state.lastFix != null) 1L else 0L,
+                selectedPointIndex = selectedPointIndex,
+                onMarkerClick = { idx ->
+                    selectedPointIndex = if (selectedPointIndex == idx) null else idx
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("gps_map_view"),
@@ -285,8 +318,47 @@ fun GpsScreen(
                 }
             }
 
-            // Bottom floating GPS capture dock
-            Column(
+            // Bottom floating GPS capture dock OR vertex options card
+            val fsActiveIdx = selectedPointIndex
+            if (fsActiveIdx != null && selectedPoint != null) {
+                val n = state.recordedPoints.size
+                val prevDist = if (n >= 2) AreaMath.haversineMeters(state.recordedPoints[(fsActiveIdx - 1 + n) % n], selectedPoint) else null
+                val nextDist = if (n >= 2) AreaMath.haversineMeters(selectedPoint, state.recordedPoints[(fsActiveIdx + 1) % n]) else null
+                val coordText = "${AreaMath.formatCoordinate(selectedPoint.latitude)}, ${AreaMath.formatCoordinate(selectedPoint.longitude)}"
+                val copiedMsg = stringResource(R.string.vertex_copied_toast, coordText)
+                val deletedMsg = stringResource(R.string.vertex_deleted_toast, fsActiveIdx + 1)
+
+                VertexOptionsCard(
+                    pointIndex = fsActiveIdx,
+                    point = selectedPoint,
+                    prevDistanceMeters = prevDist,
+                    nextDistanceMeters = nextDist,
+                    canInsertAfter = false,
+                    canMoveToGps = false,
+                    onEditCoordinates = { editingPointIndex = fsActiveIdx },
+                    onInsertAfter = null,
+                    onCenterOnPoint = {
+                        focusTarget = selectedPoint
+                        focusCmdId++
+                    },
+                    onCopyCoordinates = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("coordinates", coordText))
+                        onNotifyMessage(copiedMsg)
+                    },
+                    onMoveToGps = null,
+                    onDelete = {
+                        onDeletePoint(fsActiveIdx)
+                        selectedPointIndex = null
+                        onNotifyMessage(deletedMsg)
+                    },
+                    onDismiss = { selectedPointIndex = null },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+            } else Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -668,9 +740,13 @@ fun GpsScreen(
                             userLocation = state.lastFix,
                             initialCenter = center,
                             initialZoom = if (state.lastFix != null) 17.5 else 13.5,
-                            cameraTarget = state.lastFix,
+                            cameraTarget = focusTarget ?: state.lastFix,
                             cameraTargetZoom = 17.5,
-                            cameraCommandId = if (state.recordedPoints.isEmpty() && state.lastFix != null) 1L else 0L,
+                            cameraCommandId = if (focusCmdId > 0L) focusCmdId else if (state.recordedPoints.isEmpty() && state.lastFix != null) 1L else 0L,
+                            selectedPointIndex = selectedPointIndex,
+                            onMarkerClick = { idx ->
+                                selectedPointIndex = if (selectedPointIndex == idx) null else idx
+                            },
                             modifier = Modifier
                                 .fillMaxSize()
                                 .testTag("gps_map_view"),
@@ -914,22 +990,63 @@ fun GpsScreen(
                         }
                     }
 
-                    // Current live coordinates footer inside canvas
-                    state.lastFix?.let { fix ->
-                        Surface(
+                    // Vertex options card when a pin is tapped in card map view
+                    val cardActiveIdx = selectedPointIndex
+                    if (state.showMapView && cardActiveIdx != null && selectedPoint != null) {
+                        val n = state.recordedPoints.size
+                        val prevDist = if (n >= 2) AreaMath.haversineMeters(state.recordedPoints[(cardActiveIdx - 1 + n) % n], selectedPoint) else null
+                        val nextDist = if (n >= 2) AreaMath.haversineMeters(selectedPoint, state.recordedPoints[(cardActiveIdx + 1) % n]) else null
+                        val coordText = "${AreaMath.formatCoordinate(selectedPoint.latitude)}, ${AreaMath.formatCoordinate(selectedPoint.longitude)}"
+                        val copiedMsg = stringResource(R.string.vertex_copied_toast, coordText)
+                        val deletedMsg = stringResource(R.string.vertex_deleted_toast, cardActiveIdx + 1)
+
+                        VertexOptionsCard(
+                            pointIndex = cardActiveIdx,
+                            point = selectedPoint,
+                            prevDistanceMeters = prevDist,
+                            nextDistanceMeters = nextDist,
+                            canInsertAfter = false,
+                            canMoveToGps = false,
+                            onEditCoordinates = { editingPointIndex = cardActiveIdx },
+                            onInsertAfter = null,
+                            onCenterOnPoint = {
+                                focusTarget = selectedPoint
+                                focusCmdId++
+                            },
+                            onCopyCoordinates = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("coordinates", coordText))
+                                onNotifyMessage(copiedMsg)
+                            },
+                            onMoveToGps = null,
+                            onDelete = {
+                                onDeletePoint(cardActiveIdx)
+                                selectedPointIndex = null
+                                onNotifyMessage(deletedMsg)
+                            },
+                            onDismiss = { selectedPointIndex = null },
                             modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(10.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Text(
-                                text = "${AreaMath.formatCoordinate(fix.latitude)}, ${AreaMath.formatCoordinate(fix.longitude)}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            )
+                                .align(Alignment.BottomCenter)
+                                .padding(8.dp),
+                        )
+                    } else {
+                        // Current live coordinates footer inside canvas
+                        state.lastFix?.let { fix ->
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(10.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Text(
+                                    text = "${AreaMath.formatCoordinate(fix.latitude)}, ${AreaMath.formatCoordinate(fix.longitude)}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -1068,10 +1185,28 @@ fun GpsScreen(
         SaveMeasurementDialog(
             dialogTitle = stringResource(R.string.dialog_save_title),
             summaryText = "${AreaMath.formatArea(state.areaSqMeters, state.selectedUnit)} • ${AreaMath.formatLength(state.perimeterMeters)}",
+            groups = availableGroups,
+            onCreateGroup = onCreateGroup,
             onDismiss = { showSaveDialog = false },
-            onConfirm = { name, note ->
-                onSave(name, note)
+            onConfirmWithGroup = { name, note, groupId ->
+                onSave(name, note, groupId)
                 showSaveDialog = false
+            },
+        )
+    }
+
+    val gpsEditIdx = editingPointIndex
+    val gpsEditPt = gpsEditIdx?.let { state.recordedPoints.getOrNull(it) }
+    if (gpsEditIdx != null && gpsEditPt != null) {
+        EditVertexCoordinatesDialog(
+            pointIndex = gpsEditIdx,
+            initialPoint = gpsEditPt,
+            onDismiss = { editingPointIndex = null },
+            onConfirm = { updated ->
+                onMovePoint(gpsEditIdx, updated)
+                focusTarget = updated
+                focusCmdId++
+                editingPointIndex = null
             },
         )
     }

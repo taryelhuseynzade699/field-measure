@@ -87,8 +87,10 @@ fun ShapesScreen(
     onOutputUnitChange: (AreaUnit) -> Unit,
     onConverterInputChange: (String) -> Unit,
     onConverterUnitChange: (AreaUnit) -> Unit,
-    onSaveShape: (name: String, note: String) -> Unit,
+    onSaveShape: (name: String, note: String, groupId: Long?) -> Unit,
     onOpenSettings: () -> Unit,
+    availableGroups: List<com.example.domain.MeasurementGroup> = emptyList(),
+    onCreateGroup: (name: String, colorIndex: Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -431,9 +433,11 @@ fun ShapesScreen(
                     dialogTitle = stringResource(R.string.dialog_save_title),
                     initialName = state.selectedShape.labelAz,
                     summaryText = "${AreaMath.formatArea(validResult.areaSqMeters, state.outputUnit)} • ${AreaMath.formatLength(validResult.perimeterMeters)}",
+                    groups = availableGroups,
+                    onCreateGroup = onCreateGroup,
                     onDismiss = { showSaveDialog = false },
-                    onConfirm = { name, note ->
-                        onSaveShape(name, note)
+                    onConfirmWithGroup = { name, note, groupId ->
+                        onSaveShape(name, note, groupId)
                         showSaveDialog = false
                     },
                 )

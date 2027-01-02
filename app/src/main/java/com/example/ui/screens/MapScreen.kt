@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
@@ -93,9 +97,12 @@ import com.example.domain.GeoPoint
 import com.example.domain.MapLayer
 import com.example.domain.PlanMode
 import com.example.ui.MapUiState
+import androidx.compose.runtime.LaunchedEffect
+import com.example.ui.components.EditVertexCoordinatesDialog
 import com.example.ui.components.MapLayerToggleSwitch
 import com.example.ui.components.OsmMapCanvas
 import com.example.ui.components.SaveMeasurementDialog
+import com.example.ui.components.VertexOptionsCard
 import com.example.ui.components.buildShareReport
 import com.example.ui.components.shareMeasurementText
 import com.example.ui.theme.MonoFontFamily
@@ -110,6 +117,9 @@ fun MapScreen(
     onRequestLocationGranted: () -> Unit,
     onAddPoint: (GeoPoint) -> Unit,
     onMovePoint: (Int, GeoPoint) -> Unit,
+    onDeletePoint: (Int) -> Unit = {},
+    onInsertMidpointAfter: (Int) -> Int? = { null },
+    onNotifyMessage: (String) -> Unit = {},
     onUndo: () -> Unit,
     onClear: () -> Unit,
     onModeChange: (PlanMode) -> Unit,
@@ -118,8 +128,10 @@ fun MapScreen(
     onToggleLengths: () -> Unit,
     onJumpToLocation: (GeoPoint, Double) -> Unit,
     onFitBounds: () -> Unit,
-    onSave: (name: String, note: String) -> Unit,
+    onSave: (name: String, note: String, groupId: Long?) -> Unit,
     onOpenSettings: () -> Unit,
+    availableGroups: List<com.example.domain.MeasurementGroup> = emptyList(),
+    onCreateGroup: (name: String, colorIndex: Int) -> Unit = { _, _ -> },
     isImmersive: Boolean = false,
     onToggleImmersive: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -129,9 +141,27 @@ fun MapScreen(
     var showSaveDialog by remember { mutableStateOf(false) }
     var showJumpDialog by remember { mutableStateOf(false) }
     var showUnitsPanel by remember { mutableStateOf(false) }
+    var selectedPointIndex by remember { mutableStateOf<Int?>(null) }
+    var editingPointIndex by remember { mutableStateOf<Int?>(null) }
     var zoomInCmd by remember { mutableLongStateOf(0L) }
     var zoomOutCmd by remember { mutableLongStateOf(0L) }
 
+    LaunchedEffect(state.points.size) {
+        val idx = selectedPointIndex
+        if (idx != null && idx !in state.points.indices) {
+            selectedPointIndex = null
+        }
+        val editIdx = editingPointIndex
+        if (editIdx != null && editIdx !in state.points.indices) {
+            editingPointIndex = null
+        }
+    }
+
+    BackHandler(enabled = selectedPointIndex != null && editingPointIndex == null) {
+        selectedPointIndex = null
+    }
+
+    val selectedPoint = selectedPointIndex?.let { state.points.getOrNull(it) }
     val canSave = if (state.mode == PlanMode.AREA) state.points.size >= 3 else state.points.size >= 2
     val colorScheme = MaterialTheme.colorScheme
     val frostedSurface = colorScheme.surface.copy(alpha = 0.93f)
@@ -165,9 +195,18 @@ fun MapScreen(
             fitBoundsCommandId = state.fitBoundsCommandId,
             zoomInCommandId = zoomInCmd,
             zoomOutCommandId = zoomOutCmd,
+            selectedPointIndex = selectedPointIndex,
             onMapTap = { pt ->
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onAddPoint(pt)
+                if (selectedPointIndex != null) {
+                    selectedPointIndex = null
+                } else {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onAddPoint(pt)
+                }
+            },
+            onMarkerClick = { idx ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                selectedPointIndex = if (selectedPointIndex == idx) null else idx
             },
             onMarkerDragEnd = { idx, pt ->
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -578,7 +617,7 @@ fun MapScreen(
         }
 
         // Right-side vertical map controls positioned above bottom dock
-        if (!isImmersive) {
+        if (!isImmersive && selectedPoint == null) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -677,7 +716,9 @@ fun MapScreen(
                     }
                 }
             }
-        } else if (state.points.isNotEmpty()) {
+        } else if (!isImmersive && selectedPoint != null) {
+            // Controls hidden while vertex options card is open for uncluttered editing
+        } else if (isImmersive && selectedPoint == null && state.points.isNotEmpty()) {
             // Minimal undo button in immersive mode when points exist
             Surface(
                 modifier = Modifier
@@ -702,8 +743,73 @@ fun MapScreen(
             }
         }
 
+        // Vertex options card when a numbered pin is selected
+        val activeIdx = selectedPointIndex
+        if (activeIdx != null && selectedPoint != null) {
+            val isClosed = state.mode == PlanMode.AREA && state.points.size >= 3
+            val prevIdx = when {
+                state.points.size < 2 -> null
+                isClosed -> (activeIdx - 1 + state.points.size) % state.points.size
+                activeIdx > 0 -> activeIdx - 1
+                else -> null
+            }
+            val nextIdx = when {
+                state.points.size < 2 -> null
+                isClosed -> (activeIdx + 1) % state.points.size
+                activeIdx < state.points.lastIndex -> activeIdx + 1
+                else -> null
+            }
+            val prevDist = prevIdx?.let { AreaMath.haversineMeters(state.points[it], selectedPoint) }
+            val nextDist = nextIdx?.let { AreaMath.haversineMeters(selectedPoint, state.points[it]) }
+            val deletedMsg = stringResource(R.string.vertex_deleted_toast, activeIdx + 1)
+            val insertedMsg = stringResource(R.string.vertex_inserted_toast)
+            val coordText = "${AreaMath.formatCoordinate(selectedPoint.latitude)}, ${AreaMath.formatCoordinate(selectedPoint.longitude)}"
+            val copiedMsg = stringResource(R.string.vertex_copied_toast, coordText)
+
+            VertexOptionsCard(
+                pointIndex = activeIdx,
+                point = selectedPoint,
+                prevDistanceMeters = prevDist,
+                nextDistanceMeters = nextDist,
+                canInsertAfter = nextIdx != null,
+                canMoveToGps = userLocation != null,
+                onEditCoordinates = { editingPointIndex = activeIdx },
+                onInsertAfter = {
+                    val inserted = onInsertMidpointAfter(activeIdx)
+                    if (inserted != null) {
+                        selectedPointIndex = inserted
+                        onNotifyMessage(insertedMsg)
+                    }
+                },
+                onCenterOnPoint = {
+                    onJumpToLocation(selectedPoint, state.cameraZoom.coerceAtLeast(17.5))
+                },
+                onCopyCoordinates = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("coordinates", coordText))
+                    onNotifyMessage(copiedMsg)
+                },
+                onMoveToGps = userLocation?.let { fix ->
+                    {
+                        onMovePoint(activeIdx, fix)
+                        onJumpToLocation(fix, state.cameraZoom.coerceAtLeast(17.5))
+                    }
+                },
+                onDelete = {
+                    onDeletePoint(activeIdx)
+                    selectedPointIndex = null
+                    onNotifyMessage(deletedMsg)
+                },
+                onDismiss = { selectedPointIndex = null },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .then(if (isImmersive) Modifier.navigationBarsPadding() else Modifier)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            )
+        }
+
         // Bottom floating action dock + empty hint pill
-        if (!isImmersive) {
+        if (!isImmersive && selectedPoint == null) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -828,10 +934,27 @@ fun MapScreen(
         SaveMeasurementDialog(
             dialogTitle = stringResource(R.string.dialog_save_title),
             summaryText = summary,
+            groups = availableGroups,
+            onCreateGroup = onCreateGroup,
             onDismiss = { showSaveDialog = false },
-            onConfirm = { name, note ->
-                onSave(name, note)
+            onConfirmWithGroup = { name, note, groupId ->
+                onSave(name, note, groupId)
                 showSaveDialog = false
+            },
+        )
+    }
+
+    val editIdx = editingPointIndex
+    val editPt = editIdx?.let { state.points.getOrNull(it) }
+    if (editIdx != null && editPt != null) {
+        EditVertexCoordinatesDialog(
+            pointIndex = editIdx,
+            initialPoint = editPt,
+            onDismiss = { editingPointIndex = null },
+            onConfirm = { updated ->
+                onMovePoint(editIdx, updated)
+                onJumpToLocation(updated, state.cameraZoom.coerceAtLeast(17.0))
+                editingPointIndex = null
             },
         )
     }

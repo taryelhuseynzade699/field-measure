@@ -199,6 +199,19 @@ sealed interface ShapeCalculationResult {
     data object Empty : ShapeCalculationResult
 }
 
+data class MeasurementGroup(
+    val id: Long = 0L,
+    val name: String,
+    val colorIndex: Int = 0,
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
+sealed interface GroupFilter {
+    data object All : GroupFilter
+    data object Ungrouped : GroupFilter
+    data class ByGroup(val groupId: Long) : GroupFilter
+}
+
 data class SavedMeasurement(
     val id: Long = 0L,
     val name: String,
@@ -211,5 +224,6 @@ data class SavedMeasurement(
     val planPoints: List<Point2D> = emptyList(),
     val gpsPoints: List<GeoPoint> = emptyList(),
     val sideLengthsMeters: List<Double> = emptyList(),
+    val groupId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
 )

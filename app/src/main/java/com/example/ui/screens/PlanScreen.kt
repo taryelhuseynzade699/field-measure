@@ -109,8 +109,10 @@ fun PlanScreen(
     onToggleSnap: () -> Unit,
     onToggleLengths: () -> Unit,
     onToggleAngles: () -> Unit,
-    onSave: (name: String, note: String) -> Unit,
+    onSave: (name: String, note: String, groupId: Long?) -> Unit,
     onOpenSettings: () -> Unit,
+    availableGroups: List<com.example.domain.MeasurementGroup> = emptyList(),
+    onCreateGroup: (name: String, colorIndex: Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -775,9 +777,11 @@ fun PlanScreen(
         SaveMeasurementDialog(
             dialogTitle = stringResource(R.string.dialog_save_title),
             summaryText = summary,
+            groups = availableGroups,
+            onCreateGroup = onCreateGroup,
             onDismiss = { showSaveDialog = false },
-            onConfirm = { name, note ->
-                onSave(name, note)
+            onConfirmWithGroup = { name, note, groupId ->
+                onSave(name, note, groupId)
                 showSaveDialog = false
             },
         )

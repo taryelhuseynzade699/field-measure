@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.example.domain.GeoPoint
+import com.example.domain.MeasurementGroup
 import com.example.domain.MeasurementMethod
 import com.example.domain.Point2D
 import com.example.domain.SavedMeasurement
@@ -12,6 +13,10 @@ import org.json.JSONObject
 
 class MeasurementRepository(private val dao: MeasurementDao) {
     val allMeasurements: Flow<List<SavedMeasurement>> = dao.observeAll().map { entities ->
+        entities.map { it.toDomain() }
+    }
+
+    val allGroups: Flow<List<MeasurementGroup>> = dao.observeAllGroups().map { entities ->
         entities.map { it.toDomain() }
     }
 
@@ -31,6 +36,42 @@ class MeasurementRepository(private val dao: MeasurementDao) {
         dao.deleteAll()
     }
 
+    suspend fun createGroup(name: String, colorIndex: Int): Long {
+        return dao.insertGroup(
+            MeasurementGroupEntity(
+                name = name.trim(),
+                colorIndex = colorIndex,
+            ),
+        )
+    }
+
+    suspend fun updateGroup(group: MeasurementGroup) {
+        dao.updateGroup(
+            MeasurementGroupEntity(
+                id = group.id,
+                name = group.name.trim(),
+                colorIndex = group.colorIndex,
+                createdAt = group.createdAt,
+            ),
+        )
+    }
+
+    suspend fun deleteGroupAndUngroup(groupId: Long) {
+        dao.clearGroupFromMeasurements(groupId)
+        dao.deleteGroupById(groupId)
+    }
+
+    suspend fun assignGroup(measurementId: Long, groupId: Long?) {
+        dao.assignMeasurementToGroup(measurementId, groupId)
+    }
+
+    private fun MeasurementGroupEntity.toDomain(): MeasurementGroup = MeasurementGroup(
+        id = id,
+        name = name,
+        colorIndex = colorIndex,
+        createdAt = createdAt,
+    )
+
     private fun MeasurementEntity.toDomain(): SavedMeasurement {
         val parsedMethod = MeasurementMethod.entries.firstOrNull { it.name == method }
             ?: MeasurementMethod.PLAN
@@ -49,6 +90,7 @@ class MeasurementRepository(private val dao: MeasurementDao) {
             planPoints = decodePlanPoints(planPointsJson),
             gpsPoints = decodeGeoPoints(gpsPointsJson),
             sideLengthsMeters = decodeDoubles(sideLengthsJson),
+            groupId = groupId,
             createdAt = createdAt,
         )
     }
@@ -65,6 +107,7 @@ class MeasurementRepository(private val dao: MeasurementDao) {
         planPointsJson = encodePlanPoints(planPoints),
         gpsPointsJson = encodeGeoPoints(gpsPoints),
         sideLengthsJson = encodeDoubles(sideLengthsMeters),
+        groupId = groupId,
         createdAt = createdAt,
     )
 

@@ -11,8 +11,10 @@ import com.example.domain.AreaMath
 import com.example.domain.AreaUnit
 import com.example.domain.GeoPoint
 import com.example.domain.GpsMode
+import com.example.domain.GroupFilter
 import com.example.domain.LengthUnit
 import com.example.domain.MapLayer
+import com.example.domain.MeasurementGroup
 import com.example.domain.MeasurementMethod
 import com.example.domain.PlanMode
 import com.example.domain.Point2D
@@ -129,6 +131,10 @@ data class ShapesUiState(
 data class HistoryUiState(
     val allItems: List<SavedMeasurement> = emptyList(),
     val filteredItems: List<SavedMeasurement> = emptyList(),
+    val groups: List<MeasurementGroup> = emptyList(),
+    val groupCounts: Map<Long, Int> = emptyMap(),
+    val ungroupedCount: Int = 0,
+    val selectedGroupFilter: GroupFilter = GroupFilter.All,
     val searchQuery: String = "",
     val selectedFilter: MeasurementMethod? = null,
     val preferredUnit: AreaUnit = AreaUnit.SQ_METER,
@@ -181,6 +187,7 @@ class AreaMeasureViewModel(
 
     private val _historyQuery = MutableStateFlow("")
     private val _historyFilter = MutableStateFlow<MeasurementMethod?>(null)
+    private val _historyGroupFilter = MutableStateFlow<GroupFilter>(GroupFilter.All)
     private val _historyUnit = MutableStateFlow(AreaUnit.SQ_METER)
 
     private val _events = MutableSharedFlow<UiEvent>()
@@ -316,32 +323,73 @@ class AreaMeasureViewModel(
         }
     }
 
-    val historyState: StateFlow<HistoryUiState> = combine(
-        repository.allMeasurements,
+    private val historyFiltersFlow = combine(
         _historyQuery,
         _historyFilter,
+        _historyGroupFilter,
         _historyUnit,
-    ) { items, query, filter, unit ->
-        val trimmed = query.trim().lowercase()
-        val filtered = items.filter { item ->
-            val matchMethod = filter == null || item.method == filter
+    ) { query, methodFilter, groupFilter, unit ->
+        HistoryFilterParams(query, methodFilter, groupFilter, unit)
+    }
+
+    val historyState: StateFlow<HistoryUiState> = combine(
+        repository.allMeasurements,
+        repository.allGroups,
+        historyFiltersFlow,
+    ) { items, groups, params ->
+        val validGroupIds = groups.map { it.id }.toSet()
+        val effectiveGroupFilter = when (val gf = params.groupFilter) {
+            is GroupFilter.ByGroup -> if (gf.groupId in validGroupIds) gf else GroupFilter.All
+            else -> gf
+        }
+        val groupNameById = groups.associate { it.id to it.name.lowercase() }
+        val groupCounts = items
+            .mapNotNull { it.groupId }
+            .filter { it in validGroupIds }
+            .groupingBy { it }
+            .eachCount()
+        val ungroupedCount = items.count { it.groupId == null || it.groupId !in validGroupIds }
+
+        val groupScopedItems = when (effectiveGroupFilter) {
+            GroupFilter.All -> items
+            GroupFilter.Ungrouped -> items.filter { it.groupId == null || it.groupId !in validGroupIds }
+            is GroupFilter.ByGroup -> items.filter { it.groupId == effectiveGroupFilter.groupId }
+        }
+
+        val trimmed = params.query.trim().lowercase()
+        val filtered = groupScopedItems.filter { item ->
+            val matchMethod = params.methodFilter == null || item.method == params.methodFilter
+            val gName = item.groupId?.let { groupNameById[it] }.orEmpty()
             val matchQuery = trimmed.isEmpty() ||
                 item.name.lowercase().contains(trimmed) ||
-                item.note.lowercase().contains(trimmed)
+                item.note.lowercase().contains(trimmed) ||
+                gName.contains(trimmed)
             matchMethod && matchQuery
         }
+
         HistoryUiState(
             allItems = items,
             filteredItems = filtered,
-            searchQuery = query,
-            selectedFilter = filter,
-            preferredUnit = unit,
-            totalAreaSqMeters = items.filter { it.isClosedPolygon }.sumOf { it.areaSqMeters },
+            groups = groups,
+            groupCounts = groupCounts,
+            ungroupedCount = ungroupedCount,
+            selectedGroupFilter = effectiveGroupFilter,
+            searchQuery = params.query,
+            selectedFilter = params.methodFilter,
+            preferredUnit = params.unit,
+            totalAreaSqMeters = groupScopedItems.filter { it.isClosedPolygon }.sumOf { it.areaSqMeters },
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = HistoryUiState(),
+    )
+
+    private data class HistoryFilterParams(
+        val query: String,
+        val methodFilter: MeasurementMethod?,
+        val groupFilter: GroupFilter,
+        val unit: AreaUnit,
     )
 
     fun selectTab(tab: AppTab) {
@@ -363,6 +411,39 @@ class AreaMeasureViewModel(
             val updated = state.points.toMutableList().apply { set(index, point) }
             state.copy(points = updated)
         }
+    }
+
+    fun deleteMapPoint(index: Int) {
+        _mapState.update { state ->
+            if (index !in state.points.indices) return@update state
+            val updated = state.points.toMutableList().apply { removeAt(index) }
+            state.copy(points = updated)
+        }
+    }
+
+    fun insertMapMidpointAfter(index: Int): Int? {
+        var insertedIndex: Int? = null
+        _mapState.update { state ->
+            if (index !in state.points.indices || state.points.size < 2) return@update state
+            val isClosed = state.mode == PlanMode.AREA && state.points.size >= 3
+            val nextIdx = if (isClosed) {
+                (index + 1) % state.points.size
+            } else {
+                if (index >= state.points.lastIndex) return@update state
+                index + 1
+            }
+            val a = state.points[index]
+            val b = state.points[nextIdx]
+            val midpoint = GeoPoint(
+                latitude = (a.latitude + b.latitude) / 2.0,
+                longitude = (a.longitude + b.longitude) / 2.0,
+            )
+            val insertPos = (index + 1).coerceAtMost(state.points.size)
+            val updated = state.points.toMutableList().apply { add(insertPos, midpoint) }
+            insertedIndex = insertPos
+            state.copy(points = updated)
+        }
+        return insertedIndex
     }
 
     fun undoMapPoint() {
@@ -407,7 +488,7 @@ class AreaMeasureViewModel(
         }
     }
 
-    fun saveMapMeasurement(name: String, note: String) {
+    fun saveMapMeasurement(name: String, note: String, groupId: Long? = null) {
         val state = _mapState.value
         val isClosed = state.mode == PlanMode.AREA && state.points.size >= 3
         val minPts = if (state.mode == PlanMode.AREA) 3 else 2
@@ -425,6 +506,7 @@ class AreaMeasureViewModel(
                     planPoints = AreaMath.projectGeoPointsToMeters(state.points),
                     gpsPoints = state.points,
                     sideLengthsMeters = state.edgeLengths,
+                    groupId = groupId,
                 ),
             )
             _events.emit(UiEvent.ShowMessage("Xəritə ölçməsi tarixçəyə əlavə edildi"))
@@ -511,7 +593,7 @@ class AreaMeasureViewModel(
         _planState.update { it.copy(showAngles = !it.showAngles) }
     }
 
-    fun savePlanMeasurement(name: String, note: String) {
+    fun savePlanMeasurement(name: String, note: String, groupId: Long? = null) {
         val state = _planState.value
         val isClosed = state.mode == PlanMode.AREA && state.points.size >= 3
         val minPts = if (state.mode == PlanMode.AREA) 3 else 2
@@ -528,6 +610,7 @@ class AreaMeasureViewModel(
                     isClosedPolygon = isClosed,
                     planPoints = state.points,
                     sideLengthsMeters = state.edgeLengths,
+                    groupId = groupId,
                 ),
             )
             _events.emit(UiEvent.ShowMessage("Ölçmə tarixçəyə əlavə edildi"))
@@ -668,11 +751,27 @@ class AreaMeasureViewModel(
         }
     }
 
+    fun moveGpsPoint(index: Int, point: GeoPoint) {
+        _gpsState.update { state ->
+            if (index !in state.recordedPoints.indices) return@update state
+            val updated = state.recordedPoints.toMutableList().apply { set(index, point) }
+            state.copy(recordedPoints = updated)
+        }
+    }
+
+    fun deleteGpsPoint(index: Int) {
+        _gpsState.update { state ->
+            if (index !in state.recordedPoints.indices) return@update state
+            val updated = state.recordedPoints.toMutableList().apply { removeAt(index) }
+            state.copy(recordedPoints = updated)
+        }
+    }
+
     fun clearGpsPoints() {
         _gpsState.update { it.copy(recordedPoints = emptyList(), isTracking = false) }
     }
 
-    fun saveGpsMeasurement(name: String, note: String) {
+    fun saveGpsMeasurement(name: String, note: String, groupId: Long? = null) {
         val state = _gpsState.value
         if (state.recordedPoints.size < 3) return
         viewModelScope.launch {
@@ -687,6 +786,7 @@ class AreaMeasureViewModel(
                     planPoints = state.projectedPoints,
                     gpsPoints = state.recordedPoints,
                     sideLengthsMeters = state.edgeLengths,
+                    groupId = groupId,
                 ),
             )
             _events.emit(UiEvent.ShowMessage("GPS ölçməsi tarixçəyə əlavə edildi"))
@@ -734,7 +834,7 @@ class AreaMeasureViewModel(
         _shapesState.update { it.copy(converterUnit = unit) }
     }
 
-    fun saveShapeMeasurement(name: String, note: String) {
+    fun saveShapeMeasurement(name: String, note: String, groupId: Long? = null) {
         val state = _shapesState.value
         val calc = state.calculation as? ShapeCalculationResult.Valid ?: return
         val sides = AreaMath.computeEdgeLengths(calc.previewPoints, closed = true)
@@ -750,6 +850,7 @@ class AreaMeasureViewModel(
                     isClosedPolygon = true,
                     planPoints = calc.previewPoints,
                     sideLengthsMeters = if (sides.size <= 12) sides else emptyList(),
+                    groupId = groupId,
                 ),
             )
             _events.emit(UiEvent.ShowMessage("Fiqur ölçməsi tarixçəyə əlavə edildi"))
@@ -770,9 +871,48 @@ class AreaMeasureViewModel(
         _historyUnit.value = unit
     }
 
-    fun updateMeasurementMeta(item: SavedMeasurement, name: String, note: String) {
+    fun setHistoryGroupFilter(filter: GroupFilter) {
+        _historyGroupFilter.value = filter
+    }
+
+    fun createGroup(name: String, colorIndex: Int) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
         viewModelScope.launch {
-            repository.update(item.copy(name = name, note = note))
+            repository.createGroup(trimmed, colorIndex)
+            _events.emit(UiEvent.ShowMessage("Qrup yaradıldı"))
+        }
+    }
+
+    fun updateGroup(group: MeasurementGroup, name: String, colorIndex: Int) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            repository.updateGroup(group.copy(name = trimmed, colorIndex = colorIndex))
+            _events.emit(UiEvent.ShowMessage("Qrup yeniləndi"))
+        }
+    }
+
+    fun deleteGroup(group: MeasurementGroup) {
+        viewModelScope.launch {
+            repository.deleteGroupAndUngroup(group.id)
+            if (_historyGroupFilter.value == GroupFilter.ByGroup(group.id)) {
+                _historyGroupFilter.value = GroupFilter.All
+            }
+            _events.emit(UiEvent.ShowMessage("Qrup silindi"))
+        }
+    }
+
+    fun assignMeasurementToGroup(item: SavedMeasurement, groupId: Long?) {
+        viewModelScope.launch {
+            repository.assignGroup(item.id, groupId)
+            _events.emit(UiEvent.ShowMessage("Qrup dəyişdirildi"))
+        }
+    }
+
+    fun updateMeasurementMeta(item: SavedMeasurement, name: String, note: String, groupId: Long? = item.groupId) {
+        viewModelScope.launch {
+            repository.update(item.copy(name = name, note = note, groupId = groupId))
             _events.emit(UiEvent.ShowMessage("Ölçmə yeniləndi"))
         }
     }
